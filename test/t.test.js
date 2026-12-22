@@ -1,0 +1,16 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import convert, { parse, convertToolChoice } from '../index.js';
+const params = { type: 'object', properties: { city: { type: 'string', description: 'City' }, units: { type: 'string', enum: ['c', 'f'], default: 'c' } }, required: ['city'], additionalProperties: false };
+const oa = { type: 'function', function: { name: 'weather', description: 'Get weather', parameters: params } };
+test('openai -> anthropic', () => assert.deepEqual(convert([oa], { from: 'openai', to: 'anthropic' })[0], { name: 'weather', description: 'Get weather', input_schema: params }));
+test('openai -> mcp', () => assert.deepEqual(convert([oa], { from: 'openai', to: 'mcp' })[0].inputSchema, params));
+test('anthropic -> openai', () => assert.deepEqual(convert([{ name: 'weather', description: 'Get weather', input_schema: params }], { from: 'anthropic', to: 'openai' })[0], oa));
+test('openai -> gemini strips unsupported keys and wraps', () => {
+  const r = convert([oa], { from: 'openai', to: 'gemini' }); assert.ok(r[0].functionDeclarations); const p = r[0].functionDeclarations[0].parameters;
+  assert.equal(p.additionalProperties, undefined); assert.equal(p.properties.units.default, undefined); assert.deepEqual(p.properties.units.enum, ['c', 'f']); assert.equal(p.type, 'object');
+});
+test('gemini upper-case types', () => assert.equal(convert([oa], { from: 'openai', to: 'gemini', upperCaseTypes: true })[0].functionDeclarations[0].parameters.properties.city.type, 'STRING'));
+test('gemini -> openai lowercases', () => { const g = [{ functionDeclarations: [{ name: 'f', description: 'd', parameters: { type: 'OBJECT', properties: { a: { type: 'STRING' } } } }] }]; assert.equal(parse(g[0].functionDeclarations[0], 'gemini').parameters.properties.a.type, 'string'); });
+test('nullable union to gemini', () => { const t = { name: 'f', description: '', input_schema: { type: 'object', properties: { a: { type: ['string', 'null'] } } } }; const p = convert([t], { from: 'anthropic', to: 'gemini' })[0].functionDeclarations[0].parameters.properties.a; assert.equal(p.type, 'string'); assert.equal(p.nullable, true); });
+test('openai strict mode', () => { const f = convert([oa], { from: 'openai', to: 'openai', strict: true })[0].function; assert.equal(f.strict, true); assert.deepEqual(f.parameters.required, ['city', 'units']); assert.deepEqual(f.parameters.properties.units.type, ['string', 'null']); assert.equal(f.parameters.additionalProperties, false); });
+test('no-arg tool', () => { const r = convert([{ name: 'ping', description: 'p' }], { from: 'anthropic', to: 'gemini' })[0].functionDeclarations[0]; assert.equal(r.parameters, undefined); });
+test('tool choice', () => { assert.equal(convertToolChoice('required', 'openai'), 'required'); assert.deepEqual(convertToolChoice('required', 'anthropic'), { type: 'any' }); assert.deepEqual(convertToolChoice({ name: 'f' }, 'openai'), { type: 'function', function: { name: 'f' } }); assert.deepEqual(convertToolChoice({ name: 'f' }, 'gemini'), { functionCallingConfig: { mode: 'ANY', allowedFunctionNames: ['f'] } }); assert.deepEqual(convertToolChoice('none', 'gemini'), { functionCallingConfig: { mode: 'NONE' } }); });

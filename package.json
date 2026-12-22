@@ -1,0 +1,18 @@
+{
+  "name": "llm-tool-convert",
+  "version": "1.0.0",
+  "description": "Convert tool and function definitions between OpenAI, Anthropic, Gemini and MCP formats, including Gemini schema cleanup and OpenAI strict mode.",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "files": ["index.js", "index.d.ts", "README.md", "LICENSE"],
+  "scripts": { "test": "node --test test/t.test.js" },
+  "keywords": ["llm","tools","function-calling","openai","anthropic","gemini","mcp","json-schema","convert","ai"],
+  "author": "Ahmad Hassan Khan",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/mrahmadhassankhan/llm-tool-convert.git" },
+  "homepage": "https://github.com/mrahmadhassankhan/llm-tool-convert#readme",
+  "bugs": { "url": "https://github.com/mrahmadhassankhan/llm-tool-convert/issues" },
+  "engines": { "node": ">=18" }
+}
